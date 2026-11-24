@@ -96,13 +96,18 @@
   "businessFlow": "traditional",
   "details": {
     "matchesExpectedProductType": true,
-    "estimatedMinimumRevenue": 5000,
-    "estimatedExpectedRevenue": 8000,
-    "estimatedMaximumRevenue": 12000,
+    "estimatedMinimumRevenue": 5400,
+    "estimatedExpectedRevenue": 8100,
+    "estimatedMaximumRevenue": 10800,
     "estimatedAverageTicket": 35,
     "estimatedInventoryValue": 18000,
-    "estimatedInventoryCoverageDays": 67.5,
-    "estimatedMonthlyInventoryConsumptionPercentage": 44.4,
+    "estimatedInventoryCoverageDays": 66.7,
+    "estimatedMonthlyInventoryConsumptionPercentage": 45,
+    "inventoryConsumptionScenarios": {
+      "minimum": { "monthlyConsumptionPercentage": 30, "monthlyInventoryConsumedValue": 5400, "coverageDays": 100 },
+      "expected": { "monthlyConsumptionPercentage": 45, "monthlyInventoryConsumedValue": 8100, "coverageDays": 66.7 },
+      "maximum": { "monthlyConsumptionPercentage": 60, "monthlyInventoryConsumedValue": 10800, "coverageDays": 50 }
+    },
     "inventoryItems": [
       { "name": "Bebidas", "quantity": 24, "unitPrice": 8, "subtotal": 192 }
     ],
@@ -111,7 +116,7 @@
       { "description": "Refrigerador", "quantity": 1, "unitPrice": 4500, "approximatePrice": 4500 }
     ],
     "estimatedMonthlyExpenses": 5200,
-    "estimatedMonthlyProfit": 2800,
+    "estimatedMonthlyProfit": 2900,
     "productType": "Tienda de abarrotes",
     "cleanlinessScore": 82,
     "stockingScore": 76,
@@ -120,7 +125,7 @@
     "overallStoreScore": 78
   }
 }</pre>
-  <p>Los importes son estimaciones en quetzales guatemaltecos. Para estimar la rotación, la API considera el giro, el ticket promedio, las ventas mensuales esperadas, los productos visibles y el tamaño típico de un micronegocio o negocio pequeño en una aldea o municipio, no de un comercio urbano grande. <code>estimatedInventoryCoverageDays</code> estima cuántos días duraría el inventario visible; el modelo lo estima considerando el ritmo de venta mensual atribuible a esos productos. <code>estimatedMonthlyInventoryConsumptionPercentage</code> se calcula a partir de los días estimados con un mes de 30 días: (30 / días de cobertura) × 100. Así los campos son coherentes entre sí; el porcentaje puede superar 100 si el inventario duraría menos de un mes. Si no hay inventario vendible visible, ambos son 0. Son aproximaciones, no datos de ventas observadas. En el ejemplo, Q18,000 de inventario frente a Q8,000 de ventas mensuales atribuibles representan 67.5 días de cobertura y aproximadamente 44.4% de consumo mensual. Los campos de puntuación son enteros de 0 a 100.</p>
+  <p>Los importes son estimaciones en quetzales guatemaltecos. Para el inventario visible, el modelo estima tres porcentajes de consumo mensual (mínimo, esperado y máximo) según el giro, el ticket promedio, los productos visibles y el tamaño típico de un micronegocio o negocio pequeño en una aldea o municipio, no de un comercio urbano grande. Con un mes de 30 días, la API calcula para cada escenario el valor consumido (<code>inventario × porcentaje / 100</code>) y los días de cobertura (<code>30 × 100 / porcentaje</code>). Si hay inventario vendible visible, <code>estimatedMinimumRevenue</code>, <code>estimatedExpectedRevenue</code> y <code>estimatedMaximumRevenue</code> son los valores consumidos de los escenarios mínimo, esperado y máximo, y <code>estimatedMonthlyProfit</code> se recalcula con el ingreso esperado. <code>estimatedInventoryCoverageDays</code> y <code>estimatedMonthlyInventoryConsumptionPercentage</code> corresponden al escenario esperado. Si no hay inventario vendible visible, los escenarios valen 0 y se conserva la estimación general de ingresos del modelo. Estos ingresos solo reflejan productos del inventario visible, no servicios ni mercadería no visible; son aproximaciones, no ventas observadas. Todas las imágenes se analizan como un único contexto del mismo negocio; el modelo recibe la instrucción de no contar dos veces artículos o montos repetidos entre fotografías iguales, recortes o ángulos distintos de la misma área. No hay detección automática de archivos duplicados, por lo que esta revisión puede tener errores. Los campos de puntuación son enteros de 0 a 100.</p>
   <h3>4.2 Flujo de cultivos</h3>
   <p class="small">Valores ilustrativos; no son cotizaciones reales. El precio mostrado representa venta minorista rural al consumidor final.</p>
   <pre>{
@@ -133,12 +138,19 @@
     "cropType": "Maíz",
     "productPresentation": { "name": "Grano seco", "description": "Presentación común estimada para venta minorista rural." },
     "recentProductionPrices": { "minimum": 150, "maximum": 260, "average": 200 },
-    "harvestCycle": { "minimumDays": 110, "maximumDays": 150, "description": "1 a 2 ciclos por año" },
+    "harvestCycle": { "minimumDays": 140, "maximumDays": 200, "description": "Ciclo completo desde el inicio de una ventana productiva/comercial hasta el inicio de la siguiente: período en producción más período sin producción." },
+    "productionPeriod": { "minimumDays": 10, "maximumDays": 20, "description": "Cosecha principal con recolecciones escalonadas y venta durante 10 a 20 días; ejemplo ilustrativo." },
+    "landUsed": { "squareMeters": 7000, "source": "assumed", "description": "Supuesto ilustrativo de 1 manzana de aproximadamente 7000 m²; no es superficie observada ni promedio verificado." },
+    "nonProductionPeriod": { "minimumDays": 130, "maximumDays": 180, "description": "Desde el cierre de la cosecha anterior hasta vender grano seco del nuevo ciclo, incluyendo preparación, siembra, desarrollo, cosecha y secado, sin espera estacional adicional." },
     "careDetails": [
       { "activity": "Limpia", "description": "Deshierbe manual", "frequency": "2 por ciclo", "estimatedCost": 400 }
     ],
     "minimumExpectedExpenses": 2500,
-    "expectedProduction": { "minimum": 20, "maximum": 35 },
+    "yieldPerHectare": { "minimum": 30, "maximum": 50, "description": "Quintales de grano seco por hectárea por ciclo: normal saludable y excelente saludable; ejemplo no verificado." },
+    "expectedProduction": { "minimum": 21, "maximum": 35 },
+    "estimatedMinimumRevenue": 3150,
+    "estimatedExpectedRevenue": 5600,
+    "estimatedMaximumRevenue": 9100,
     "localMarketHealth": { "score": 70, "status": "favorable", "description": "Demanda estable" },
     "riskPercentage": 35,
     "riskFactors": ["Sequía"],
@@ -149,16 +161,27 @@
   <table><tr><th>Campo</th><th>Descripcion</th></tr>
     <tr><td><code>mainSalesUnit</code></td><td>Unidad de venta principal (quintal, arroba, ciento, caja, etc.). Todas las cantidades y precios por unidad se expresan en ella.</td></tr>
     <tr><td><code>productPresentation</code></td><td>Formato comercial del cultivo. Si se especifica en <code>productType</code> o <code>specialObservations</code>, se respeta; si no, se estima la presentación más común para venta minorista rural. Precios y producción corresponden a esta presentación.</td></tr>
-    <tr><td><code>recentProductionPrices</code></td><td>Precio aproximado de venta al por menor al consumidor final en zonas rurales de Guatemala: minimo, maximo y promedio en quetzales por una unidad de <code>mainSalesUnit</code> (Q/quintal, por ejemplo). Se pueden usar precios del año anterior como referencia comparable, no como cotizacion actual verificada. La API no consulta automaticamente fuentes historicas externas.</td></tr>
-    <tr><td><code>harvestCycle</code></td><td>Tiempo estimado entre ciclos de cosecha, en dias.</td></tr>
+    <tr><td><code>recentProductionPrices</code></td><td>Precio de venta minorista rural en GTQ por una unidad de <code>mainSalesUnit</code>. Si existe una referencia histórica MAGA compatible de actor minorista, se usan sus percentiles 10/90 y mediana; la fecha y fuente se aclaran en <code>localMarketHealth.description</code>. Un precio MAGA mayorista solo se presenta como contexto histórico y nunca sustituye un precio minorista. Sin referencia suficiente, se conserva la estimación prudente no verificada; ningún precio se presenta como cotización actual.</td></tr>
+    <tr><td><code>harvestCycle</code></td><td>Ciclo completo entre inicios de ventanas productivas/comerciales. El servidor suma los mínimos y máximos de <code>productionPeriod</code> y <code>nonProductionPeriod</code>.</td></tr>
+    <tr><td><code>productionPeriod</code></td><td>Ventana activa de producción y venta: <code>minimumDays</code>, <code>maximumDays</code> (enteros positivos ordenados) y <code>description</code> con cantidad y frecuencia de cortes. Una cosecha puntual vendida el mismo día cuenta como 1 día.</td></tr>
+    <tr><td><code>landUsed</code></td><td>Superficie sembrada positiva en <code>squareMeters</code>, usada para producción, cuidados y gastos. <code>source</code>: <code>provided</code> si se indica en el contexto, <code>inferred</code> si se deduce con referencias confiables o <code>assumed</code> si se estima una superficie típica de pequeños productores guatemaltecos para ese cultivo. <code>description</code> aclara origen y conversiones; un supuesto no es un promedio verificado ni un área medida en la foto. No hay una extensión fija para todos los cultivos.</td></tr>
+    <tr><td><code>nonProductionPeriod</code></td><td>Días desde el cierre de la ventana productiva/comercial anterior hasta la primera venta del nuevo ciclo: <code>minimumDays</code>, <code>maximumDays</code> (enteros no negativos ordenados) y <code>description</code>. Incluye espera estacional, preparación, desarrollo y procesamiento previo a la venta sin duplicar días de la ventana activa. Puede ser 0 sin interrupción.</td></tr>
     <tr><td><code>careDetails</code></td><td>Cuidados necesarios por cosecha, con frecuencia y costo estimado (Q).</td></tr>
     <tr><td><code>minimumExpectedExpenses</code></td><td>Gastos minimos esperados por ciclo de cosecha (Q).</td></tr>
-    <tr><td><code>expectedProduction</code></td><td>Cantidad minima y maxima esperada por ciclo, en la unidad principal.</td></tr>
+    <tr><td><code>yieldPerHectare</code></td><td>Rendimiento por hectárea (10000 m²) y ciclo en la unidad y presentación comerciales: mínimo normal saludable, máximo excelente saludable, ambos positivos y ordenados; <code>description</code> explica supuestos y conversiones. Incluye todos los cortes una sola vez.</td></tr>
+    <tr><td><code>expectedProduction</code></td><td>Potencial saludable calculado por el servidor: cada rendimiento por hectárea por <code>landUsed.squareMeters / 10000</code>, redondeado a dos decimales. No se reduce por daños actuales.</td></tr>
+    <tr><td><code>estimatedMinimumRevenue</code></td><td>Ingreso bruto mínimo por ciclo (GTQ): producción mínima por precio mínimo.</td></tr>
+    <tr><td><code>estimatedExpectedRevenue</code></td><td>Ingreso bruto estimado por ciclo (GTQ): punto medio entre producción mínima y máxima por precio promedio. Es un escenario central, no una media estadística verificada.</td></tr>
+    <tr><td><code>estimatedMaximumRevenue</code></td><td>Ingreso bruto máximo por ciclo (GTQ): producción máxima por precio máximo.</td></tr>
     <tr><td><code>localMarketHealth</code></td><td>Salud del producto en el mercado local: puntuacion 0-100, estado (<code>muy favorable</code>, <code>favorable</code>, <code>estable</code>, <code>desfavorable</code>, <code>muy desfavorable</code>) y justificacion.</td></tr>
     <tr><td><code>riskPercentage</code> / <code>riskFactors</code></td><td>Porcentaje de riesgo (0-100) y principales factores.</td></tr>
     <tr><td><code>plantHealthPercentage</code></td><td>Porcentaje de salud de las plantas mostradas (0-100).</td></tr>
     <tr><td><code>landCleanlinessPercentage</code></td><td>Porcentaje de limpieza del terreno (0-100).</td></tr>
   </table>
+
+  <p>En cultivos, los ingresos se calculan en el servidor, redondeados a dos decimales, para un ciclo completo y suponiendo vender todo a los precios minoristas estimados. Son ingresos brutos de escenarios saludables, sin restar gastos ni garantizar ventas. Cambio de interpretación: la producción ahora representa potencial normal/excelente saludable por superficie, no un pronóstico reducido por daños. Riesgo y estado observado se informan por separado; no se descuenta su porcentaje ni se aplica dos veces la superficie. El ciclo completo ahora se deriva de las ventanas activa e inactiva. Para producción continua se declara una ventana de referencia (por ejemplo 365 días) con período inactivo 0 y rendimientos/gastos de esa misma ventana. Los cortes y días de procesamiento se cuentan una sola vez. Los períodos contextualizan la espera, sin prorratear ingresos. Una discrepancia de cultivo se devuelve con <code>matchesExpectedProductType: false</code> y los cálculos del cultivo esperado se etiquetan como hipotéticos; no representan una evaluación de las imágenes. Superficie y rendimientos inválidos, precios, períodos o costos incoherentes y cálculos que desbordan generan HTTP <code>502</code>.</p>
+  <p>La salud del mercado es heurística: el estado corresponde a su puntuación (0-20 muy desfavorable, 21-40 desfavorable, 41-60 estable, 61-80 favorable y 81-100 muy favorable). La suma de los costos de cuidados debe coincidir con <code>minimumExpectedExpenses</code> con tolerancia de Q0.01. El prompt agrícola usa la versión <code>2.1.0</code> en el código; para revertirlo, restaura el bloque del prompt desde la revisión anterior y actualiza la constante de versión, sin modificar el esquema ni las fórmulas del servidor.</p>
+  <p>El índice MAGA opcional se genera fuera de las solicitudes HTTP leyendo <code>src/data/preciosmaga.json</code> en streaming; ejecuta <code>pnpm build:magaprice</code> para crearlo o actualizarlo. El importador requiere Node.js 22.5+; el servicio usa fallback si SQLite no está disponible. La base SQLite versionada y su puntero se guardan en <code>src/data/generated/</code> y se excluyen de Git junto con el archivo fuente. La búsqueda exige producto, presentación, actor, mercado y medida compatibles; requiere 30 observaciones en al menos 5 fechas, consulta 365 días y amplía hasta 730 si hace falta. Usa percentiles 10 y 90 y mediana. El archivo MAGA revisado al incorporar esta integración tenía 598,354 registros, 371,708 precios válidos y todos los registros eran mayoristas; por ello ninguno se usa como precio minorista y el agente mantiene su fallback. En la ejecución de referencia el índice ocupó 142,483,456 bytes y se construyó en 22.25 segundos (RSS aproximado 200 MB; varía por entorno). Si falta o falla el índice, el análisis continúa sin romper el contrato.</p>
 
   <h2>5. Errores</h2>
   <table><tr><th>Codigo</th><th>Significado</th><th>Causa habitual</th></tr>
@@ -166,8 +189,8 @@
     <tr><td><code>401 Unauthorized</code></td><td>API key invalida o ausente</td><td>Header <code>x-api-key</code> incorrecto o no enviado.</td></tr>
     <tr><td><code>413 Payload Too Large</code></td><td>Payload excedido</td><td>Mas de 10 archivos o una imagen mayor a 10 MB.</td></tr>
     <tr><td><code>415 Unsupported Media Type</code></td><td>Tipo no permitido</td><td>La imagen no es JPEG, PNG, WEBP o GIF.</td></tr>
-    <tr><td><code>422 Unprocessable Entity</code></td><td>Tipo no relacionado</td><td>Las imagenes no corresponden al <code>productType</code> indicado.</td></tr>
-    <tr><td><code>502 Bad Gateway</code></td><td>Error del analisis</td><td>No se pudo completar la comunicacion con el servicio de IA.</td></tr>
+    <tr><td><code>422 Unprocessable Entity</code></td><td>Tipo no relacionado</td><td>Las imagenes de un negocio tradicional no corresponden al <code>productType</code> indicado; en cultivos la discrepancia se devuelve como escenario hipotetico.</td></tr>
+    <tr><td><code>502 Bad Gateway</code></td><td>Error del analisis</td><td>No se pudo completar el analisis con el servicio de IA o las metricas devueltas no son coherentes.</td></tr>
   </table>
 
   <h2>6. Configuracion del servidor</h2>

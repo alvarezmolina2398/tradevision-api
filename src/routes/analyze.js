@@ -76,7 +76,16 @@ const collectMultipart = async (request) => {
   return { images, expectedProductType, specialObservations };
 };
 
-// Detalle del flujo tradicional (businessFlow = "traditional"); sin cambios respecto al original.
+const inventoryConsumptionScenarioSchema = {
+  type: 'object',
+  properties: {
+    monthlyConsumptionPercentage: { type: 'number' },
+    monthlyInventoryConsumedValue: { type: 'number' },
+    coverageDays: { type: 'number' },
+  },
+};
+
+// Detalle del flujo tradicional (businessFlow = "traditional").
 const traditionalDetailsSchema = {
   type: 'object',
   properties: {
@@ -88,6 +97,14 @@ const traditionalDetailsSchema = {
     estimatedInventoryValue: { type: 'number' },
     estimatedInventoryCoverageDays: { type: 'number' },
     estimatedMonthlyInventoryConsumptionPercentage: { type: 'number' },
+    inventoryConsumptionScenarios: {
+      type: 'object',
+      properties: {
+        minimum: inventoryConsumptionScenarioSchema,
+        expected: inventoryConsumptionScenarioSchema,
+        maximum: inventoryConsumptionScenarioSchema,
+      },
+    },
     inventoryItems: {
       type: 'array',
       items: {
@@ -154,11 +171,58 @@ const cropDetailsSchema = {
         average: { type: 'number' },
       },
     },
+    recentProductionPricesSource: {
+      type: 'object',
+      description: 'Origen de recentProductionPrices: MAGA minorista/mayorista (con fechas) o estimación del modelo.',
+      properties: {
+        type: { type: 'string', enum: ['maga-wholesale', 'maga-retail', 'model-estimate'] },
+        source: { type: 'string' },
+        actor: { type: 'string' },
+        market: { type: 'string' },
+        matchedProduct: { type: 'string' },
+        measure: { type: 'string' },
+        periodStart: { type: 'string' },
+        pricesAsOf: { type: 'string', description: 'Fecha del precio MAGA más reciente usado.' },
+        windowDays: { type: 'integer' },
+        sampleSize: { type: 'integer' },
+        quality: { type: 'string' },
+        analyzedAt: { type: 'string', description: 'Fecha (YYYY-MM-DD) en que se calculó el análisis.' },
+        description: { type: 'string' },
+      },
+    },
     harvestCycle: {
       type: 'object',
+      description: 'Ciclo completo entre inicios de ventanas productivas: productionPeriod + nonProductionPeriod.',
       properties: {
         minimumDays: { type: 'integer' },
         maximumDays: { type: 'integer' },
+        description: { type: 'string' },
+      },
+    },
+    landUsed: {
+      type: 'object',
+      required: ['squareMeters', 'source', 'description'],
+      properties: {
+        squareMeters: { type: 'number', minimum: 0 },
+        source: { type: 'string', enum: ['provided', 'inferred', 'assumed'] },
+        description: { type: 'string' },
+      },
+    },
+    productionPeriod: {
+      type: 'object',
+      required: ['minimumDays', 'maximumDays', 'description'],
+      properties: {
+        minimumDays: { type: 'integer', minimum: 1 },
+        maximumDays: { type: 'integer', minimum: 1 },
+        description: { type: 'string' },
+      },
+    },
+    nonProductionPeriod: {
+      type: 'object',
+      required: ['minimumDays', 'maximumDays', 'description'],
+      properties: {
+        minimumDays: { type: 'integer', minimum: 0 },
+        maximumDays: { type: 'integer', minimum: 0 },
         description: { type: 'string' },
       },
     },
@@ -175,11 +239,36 @@ const cropDetailsSchema = {
       },
     },
     minimumExpectedExpenses: { type: 'number' },
+    estimatedMinimumRevenue: {
+      type: 'number',
+      minimum: 0,
+      description: 'Ingreso bruto mínimo por ciclo en GTQ: producción mínima por precio mínimo.',
+    },
+    estimatedExpectedRevenue: {
+      type: 'number',
+      minimum: 0,
+      description: 'Ingreso bruto estimado por ciclo en GTQ: punto medio de producción por precio promedio.',
+    },
+    estimatedMaximumRevenue: {
+      type: 'number',
+      minimum: 0,
+      description: 'Ingreso bruto máximo por ciclo en GTQ: producción máxima por precio máximo.',
+    },
     expectedProduction: {
       type: 'object',
+      description: 'Potencial saludable por ciclo: rendimiento por hectárea por superficie / 10000; mínimo normal, máximo excelente.',
       properties: {
         minimum: { type: 'number' },
         maximum: { type: 'number' },
+      },
+    },
+    yieldPerHectare: {
+      type: 'object',
+      required: ['minimum', 'maximum', 'description'],
+      properties: {
+        minimum: { type: 'number', minimum: 0 },
+        maximum: { type: 'number', minimum: 0 },
+        description: { type: 'string' },
       },
     },
     localMarketHealth: {
@@ -295,8 +384,11 @@ export const analyzeRoutes = async (app) => {
         );
         request.log.info({ businessFlow: flow, reason }, 'Flujo de análisis seleccionado');
 
-        const analyze = flow === BUSINESS_FLOWS.CROP ? analyzeCropImages : analyzeStoreImages;
-        const details = await analyze(images, expectedProductType, specialObservations);
+        const details = flow === BUSINESS_FLOWS.CROP
+          ? await analyzeCropImages(images, expectedProductType, specialObservations, {
+            logger: request.log,
+          })
+          : await analyzeStoreImages(images, expectedProductType, specialObservations);
 
         return reply.code(200).send({
           status: true,

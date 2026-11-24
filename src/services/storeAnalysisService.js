@@ -11,6 +11,15 @@ un establecimiento a partir de una o varias imágenes y estimar su desempeño co
 
 Reglas de análisis:
 - Basa las conclusiones sobre el estado físico del establecimiento únicamente en lo visible en las imágenes.
+- Todas las imágenes de una solicitud corresponden al mismo negocio y deben analizarse como un único \
+contexto. Antes de contar inventario o instrumentos de trabajo, compara las imágenes e identifica \
+fotografías repetidas, casi idénticas, recortadas, con zoom o tomadas desde otro ángulo que muestren \
+la misma área, estantería, vitrina, exhibidor, productos o equipo. Cuenta cada artículo físico una \
+sola vez: usa las imágenes adicionales para confirmar o precisar cantidades, no para sumarlas de nuevo. \
+Solo suma artículos de varias imágenes cuando haya evidencia visual de que son áreas o unidades \
+distintas. Si no es posible distinguir si se trata de lo mismo, asume que es lo mismo y usa la cantidad \
+visible más alta razonable en lugar de sumarlas. Aplica esta regla a inventoryItems, \
+estimatedInventoryValue, workTools y estimatedWorkToolsValue.
 - Usa las observaciones especiales como contexto adicional para ajustar las estimaciones comerciales que dependan de ellas, como ubicación, acceso o condiciones del terreno. No presentes ese contexto como algo visible en las imágenes ni permitas que sustituya la evidencia visual.
 - El usuario indicará un tipo de producto esperado. Debes verificar si las imágenes tienen relación \
 con ese tipo de producto indicado:
@@ -24,36 +33,31 @@ del local, el tipo de negocio y además ten en cuenta que los negocios se encuen
 - Para estimar los precios y los ingresos, considera además las condiciones de producción y del \
 mercado en Guatemala: costos de producción locales, disponibilidad y precios de los productos \
 producidos en el país, temporadas de producción y el poder adquisitivo típico de la zona.
-- estimatedMinimumRevenue: escenario conservador (mínimo probable).
-- estimatedExpectedRevenue: escenario más probable.
-- estimatedMaximumRevenue: escenario optimista bajo condiciones favorables.
+- estimatedMinimumRevenue: escenario conservador (mínimo probable). Si hay inventario vendible visible, \
+la API lo recalcula con el escenario mínimo de consumo de inventario.
+- estimatedExpectedRevenue: escenario más probable. Si hay inventario vendible visible, la API lo \
+recalcula con el escenario esperado de consumo de inventario.
+- estimatedMaximumRevenue: escenario optimista bajo condiciones favorables. Si hay inventario vendible \
+visible, la API lo recalcula con el escenario máximo de consumo de inventario.
 - Debe cumplirse: estimatedMinimumRevenue <= estimatedExpectedRevenue <= estimatedMaximumRevenue.
 - estimatedAverageTicket: monto promedio especulativo de una venta o transacción, expresado en \
 quetzales Guatemaltecos. Estímalo según el tipo de negocio, la mezcla y precios de los productos \
 visibles, y el poder adquisitivo típico de Aldeas o Municipios de Guatemala. Debe ser mayor o igual a 0.
 - estimatedInventoryValue: valor monetario aproximado del inventario (mercancía) visible en las \
 imágenes, expresado en quetzales Guatemaltecos. Estima de forma prudente el valor total de los \
-artículos observados en estantes, vitrinas y exhibidores, considerando los precios locales de mercado.
-- Para estimar la rotación del inventario, toma en cuenta conjuntamente productType, \
-estimatedAverageTicket, estimatedExpectedRevenue, la mezcla/cantidades de productos visibles y lo \
-que normalmente vende ese giro. Ajusta el volumen de ventas y transacciones al tamaño de un \
+artículos observados en estantes, vitrinas y exhibidores, a precio de venta al consumidor final local.
+- monthlyInventoryConsumptionPercentages: porcentaje del valor de venta del inventario visible que \
+se vendería en un mes de 30 días en tres escenarios: minimum (conservador), expected (más probable) \
+y maximum (favorable). Para estimarlos, toma en cuenta conjuntamente productType, \
+estimatedAverageTicket, la mezcla/cantidades de productos visibles, el nivel de abastecimiento y lo \
+que normalmente vende ese giro. Calibra el volumen de ventas y transacciones al tamaño de un \
 micronegocio o negocio pequeño ubicado en una aldea o municipio de Guatemala; no uses como referencia \
-el flujo de clientes o las ventas de un comercio urbano grande. Usa estimatedExpectedRevenue como \
-venta mensual esperada y estimatedAverageTicket para comprobar cuántas transacciones mensuales \
-implicaría ese nivel de venta y si resulta razonable para ese negocio rural.
-- estimatedInventoryCoverageDays: días aproximados que rendiría el inventario visible al ritmo de \
-consumo mensual estimado para ese giro y tamaño de negocio. Calcula la cobertura usando el valor de \
-venta estimado del inventario visible frente a la venta mensual esperada de los productos que \
-provienen de ese inventario, con un mes de 30 días: estimatedInventoryCoverageDays = \
-(estimatedInventoryValue / venta mensual atribuible a ese inventario) * 30. Si el giro mezcla \
-servicios y productos, considera solo la parte de ventas atribuible a productos; no cuentes servicios \
-como consumo de inventario. Si no se observa inventario vendible o su valor es 0, devuelve 0. \
-Debe ser mayor o igual a 0.
-- estimatedMonthlyInventoryConsumptionPercentage: porcentaje del inventario visible que se \
-consumiría en un mes típico. Este campo se calcula automáticamente a partir de \
-estimatedInventoryCoverageDays usando un mes de 30 días: (30 / días de cobertura) * 100. Puede \
-superar 100 si el inventario dura menos de 30 días. Si no se observa inventario vendible o la \
-cobertura es 0, devuelve 0. Debe ser mayor o igual a 0.
+el flujo de clientes o las ventas de un comercio urbano grande. Comprueba que las transacciones \
+mensuales implícitas ((estimatedInventoryValue * porcentaje / 100) / estimatedAverageTicket) sean \
+razonables para ese negocio rural. Considera solo productos vendibles, no servicios. Los porcentajes \
+pueden superar 100 si el negocio normalmente se reabastece durante el mes. Debe cumplirse: \
+minimum <= expected <= maximum. Si no se observa inventario vendible o su valor es 0, devuelve 0 en \
+los tres escenarios.
 - inventoryItems: listado de los artículos o grupos de productos que tomaste en cuenta para calcular \
 estimatedInventoryValue. Para cada artículo incluye: name (nombre o categoría del producto), \
 quantity (cantidad aproximada de unidades observadas), unitPrice (precio unitario estimado en \
@@ -97,8 +101,7 @@ const RESPONSE_SCHEMA = {
     'estimatedMaximumRevenue',
     'estimatedAverageTicket',
     'estimatedInventoryValue',
-    'estimatedInventoryCoverageDays',
-    'estimatedMonthlyInventoryConsumptionPercentage',
+    'monthlyInventoryConsumptionPercentages',
     'inventoryItems',
     'estimatedWorkToolsValue',
     'workTools',
@@ -118,8 +121,16 @@ const RESPONSE_SCHEMA = {
     estimatedMaximumRevenue: { type: 'number' },
     estimatedAverageTicket: { type: 'number', minimum: 0 },
     estimatedInventoryValue: { type: 'number', minimum: 0 },
-    estimatedInventoryCoverageDays: { type: 'number', minimum: 0 },
-    estimatedMonthlyInventoryConsumptionPercentage: { type: 'number', minimum: 0 },
+    monthlyInventoryConsumptionPercentages: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['minimum', 'expected', 'maximum'],
+      properties: {
+        minimum: { type: 'number', minimum: 0 },
+        expected: { type: 'number', minimum: 0 },
+        maximum: { type: 'number', minimum: 0 },
+      },
+    },
     inventoryItems: {
       type: 'array',
       items: {
@@ -166,6 +177,59 @@ const RESPONSE_SCHEMA = {
 const toDataUrl = ({ buffer, mimetype }) =>
   `data:${mimetype};base64,${buffer.toString('base64')}`;
 
+const DAYS_PER_MONTH = 30;
+
+const roundTo = (value, decimals) => {
+  const factor = 10 ** decimals;
+  return Math.round(value * factor) / factor;
+};
+
+/**
+ * Calcula los escenarios de consumo mensual del inventario visible y, cuando hay
+ * inventario vendible, deriva de ellos los ingresos mínimo, esperado y máximo.
+ */
+const applyInventoryConsumptionScenarios = (modelDetails) => {
+  const { monthlyInventoryConsumptionPercentages, ...details } = modelDetails;
+  const inventoryValue = details.estimatedInventoryValue;
+  const [minimum, expected, maximum] = [
+    monthlyInventoryConsumptionPercentages.minimum,
+    monthlyInventoryConsumptionPercentages.expected,
+    monthlyInventoryConsumptionPercentages.maximum,
+  ]
+    .map((percentage) => (inventoryValue > 0 ? percentage : 0))
+    .sort((a, b) => a - b);
+
+  const buildScenario = (percentage) => ({
+    monthlyConsumptionPercentage: roundTo(percentage, 1),
+    monthlyInventoryConsumedValue: roundTo((inventoryValue * percentage) / 100, 2),
+    coverageDays: percentage > 0 ? roundTo((DAYS_PER_MONTH * 100) / percentage, 1) : 0,
+  });
+
+  const inventoryConsumptionScenarios = {
+    minimum: buildScenario(minimum),
+    expected: buildScenario(expected),
+    maximum: buildScenario(maximum),
+  };
+
+  if (inventoryValue > 0) {
+    details.estimatedMinimumRevenue = inventoryConsumptionScenarios.minimum.monthlyInventoryConsumedValue;
+    details.estimatedExpectedRevenue = inventoryConsumptionScenarios.expected.monthlyInventoryConsumedValue;
+    details.estimatedMaximumRevenue = inventoryConsumptionScenarios.maximum.monthlyInventoryConsumedValue;
+    details.estimatedMonthlyProfit = roundTo(
+      details.estimatedExpectedRevenue - details.estimatedMonthlyExpenses,
+      2
+    );
+  }
+
+  return {
+    ...details,
+    estimatedInventoryCoverageDays: inventoryConsumptionScenarios.expected.coverageDays,
+    estimatedMonthlyInventoryConsumptionPercentage:
+      inventoryConsumptionScenarios.expected.monthlyConsumptionPercentage,
+    inventoryConsumptionScenarios,
+  };
+};
+
 /**
  * Analiza una o varias imágenes de un establecimiento con el agente experto
  * y devuelve las métricas comerciales estimadas.
@@ -194,7 +258,7 @@ export const analyzeStoreImages = async (images, expectedProductType, specialObs
         content: [
           {
             type: 'text',
-            text: `El tipo de producto esperado es: "${expectedProductType}".\nObservaciones especiales proporcionadas por el usuario: ${specialObservations || 'Ninguna.'}\nAnaliza el establecimiento mostrado en estas ${images.length} imagen(es), verifica si tienen relación con el tipo de producto esperado y devuelve las métricas comerciales. Considera las observaciones al estimar el impacto comercial del contexto, sin tratarlas como evidencia visual.`,
+            text: `El tipo de producto esperado es: "${expectedProductType}".\nObservaciones especiales proporcionadas por el usuario: ${specialObservations || 'Ninguna.'}\nAnaliza el establecimiento mostrado en estas ${images.length} imagen(es), verifica si tienen relación con el tipo de producto esperado y devuelve las métricas comerciales. Trata todas las imágenes como un único contexto del mismo negocio y no dupliques artículos, cantidades ni montos que aparezcan en fotografías repetidas o en distintos ángulos de la misma área. Considera las observaciones al estimar el impacto comercial del contexto, sin tratarlas como evidencia visual.`,
           },
           ...imageContent,
         ],
@@ -216,12 +280,7 @@ export const analyzeStoreImages = async (images, expectedProductType, specialObs
     throw new Error('El modelo no devolvió un análisis válido.');
   }
 
-  const details = JSON.parse(content);
-
-  details.estimatedMonthlyInventoryConsumptionPercentage =
-    details.estimatedInventoryCoverageDays > 0
-      ? (30 / details.estimatedInventoryCoverageDays) * 100
-      : 0;
+  const details = applyInventoryConsumptionScenarios(JSON.parse(content));
 
   if (details.matchesExpectedProductType === false) {
     throw Object.assign(
