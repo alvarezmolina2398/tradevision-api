@@ -5,7 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 
 import { config } from '../src/config.js';
-import { analyzeCropImages } from '../src/services/cropAnalysisService.js';
+import { analyzeCropImagesLegacy as analyzeCropImages } from '../src/services/cropAnalysisLegacyService.js';
 import {
   buildMagaIndex,
 } from '../src/services/magaPriceIndexBuilder.js';
@@ -34,10 +34,6 @@ const cropDetails = {
   productionPeriod: { minimumDays: 10, maximumDays: 20, description: 'Una temporada.' },
   landUsed: { squareMeters: 1000, source: 'provided', description: 'Área indicada.' },
   nonProductionPeriod: { minimumDays: 30, maximumDays: 40, description: 'Entre ciclos.' },
-  careDetails: [
-    { activity: 'Limpia', description: 'Deshierbe.', frequency: '1 ciclo', estimatedCost: 50 },
-  ],
-  minimumExpectedExpenses: 50,
   yieldPerHectare: { minimum: 10, maximum: 20, description: 'Por ciclo.' },
   localMarketHealth: { score: 70, status: 'favorable', description: 'Mercado estable.' },
   riskPercentage: 30,

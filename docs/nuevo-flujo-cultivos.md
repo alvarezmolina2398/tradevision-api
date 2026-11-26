@@ -35,25 +35,28 @@ La respuesta exitosa indica la selección en la propiedad de nivel superior `bus
 
 ## Qué mide el flujo de cultivos
 
+> **Motor v3 (predeterminado):** los valores salen de agentes separados (visual, agronómico con auditor, mercado) y el
+> servidor hace todas las conversiones y cálculos. La foto solo afecta a los campos visuales. El detalle de cada origen está en
+> [crop-analysis-origen-de-valores.md](./crop-analysis-origen-de-valores.md) y los prompts en [crop-prompt.md](./crop-prompt.md).
+> `CROP_ANALYSIS_ENGINE=v2` restaura el comportamiento anterior descrito a continuación cuando difiere.
+
 El flujo devuelve las siguientes métricas dentro de `details`:
 
 | Campo | Qué representa |
 |---|---|
 | `mainSalesUnit` | Unidad comercial estándar y habitual para el cultivo y la presentación en el mercado local, por ejemplo quintal, arroba o libra. Incluye `name` y `description` con una equivalencia fija o aclaración; evita empaques de contenido variable salvo que se especifique su contenido. Las cantidades producidas y los precios por unidad se expresan en esta medida. |
-| `matchesExpectedProductType` | Indica si las imágenes tienen relación con el cultivo indicado en `productType`. Si es `false`, el análisis conserva la discrepancia y cualquier cálculo obligatorio se presenta como escenario hipotético del cultivo de referencia, no como evaluación de lo fotografiado. |
-| `cropType` | Nombre del cultivo identificado, por ejemplo café, caña de azúcar o maíz. |
+| `matchesExpectedProductType` | Indica si las imágenes tienen relación con el cultivo indicado en `productType`. En v3 solo informa: el escenario financiero, MAGA y los cálculos corresponden siempre al cultivo solicitado y se añade una advertencia en `estimationMetadata.warnings`. En v2, con `false`, los cálculos se presentaban como escenario hipotético y se descartaba MAGA. |
+| `cropType` | Cultivo del escenario. En v3 es siempre el cultivo solicitado; en v2 era el cultivo identificado por el modelo. |
 | `productPresentation` | Formato comercial al que se refieren los precios y la producción, por ejemplo café maduro/cereza, café pergamino, caña fresca, panela o azúcar. Si el usuario lo especifica en `productType` o `specialObservations`, se respeta; si no, se elige la presentación estimada más común en la venta minorista rural y se explica en `description`. |
 | `recentProductionPrices` | Precio aproximado de venta al por menor al consumidor final en zonas rurales de Guatemala. `minimum`, `maximum` y `average` son quetzales (GTQ) por una unidad completa de `mainSalesUnit` y por la presentación indicada en `productPresentation` (por ejemplo, Q por quintal de 100 lb de café pergamino), nunca por una unidad de peso diferente. Precios del año calendario anterior pueden usarse como referencia histórica si son comparables por producto, presentación, unidad, zona y temporada; no deben presentarse como cotización actual verificada. No representa precio pagado al productor ni precio mayorista, excepto cuando esa sea la forma habitual de venta minorista del producto en la zona. |
 | `harvestCycle` | Ciclo completo entre el inicio de una ventana productiva/comercial y el inicio de la siguiente. El servidor suma los mínimos y máximos correspondientes de `productionPeriod` y `nonProductionPeriod`. |
 | `productionPeriod` | Tiempo activo de producción/venta: `minimumDays`, `maximumDays` (enteros positivos y ordenados) y `description`, con cantidad y frecuencia estimadas de cortes/recolecciones. Una cosecha puntual vendida el mismo día cuenta como 1 día. No es el tiempo de crecimiento previo a la cosecha. |
-| `landUsed` | Superficie sembrada usada para calcular producción, cuidados y gastos. `squareMeters` es el área positiva en m²; `source` indica `provided` (indicada en `productType` o `specialObservations`), `inferred` (deducida del contexto con referencias confiables) o `assumed` (superficie típica estimada para pequeños productores de Guatemala de ese cultivo). `description` explica el origen y las conversiones. Sin datos suficientes se declara un supuesto, no un promedio estadístico verificado ni un área medida en la foto; no se usa una extensión fija para todos los cultivos. |
+| `landUsed` | Superficie sembrada usada para calcular producción. `squareMeters` es el área positiva en m²; `source` indica `provided` (indicada en `productType` o `specialObservations`), `inferred` (deducida del contexto con referencias confiables) o `assumed` (superficie típica estimada para pequeños productores de Guatemala de ese cultivo). `description` explica el origen y las conversiones. Sin datos suficientes se declara un supuesto, no un promedio estadístico verificado ni un área medida en la foto; no se usa una extensión fija para todos los cultivos. |
 | `nonProductionPeriod` | Rango de días (`minimumDays` y `maximumDays`, enteros no negativos y ordenados) desde el cierre de la ventana productiva/comercial anterior hasta la primera venta posible del nuevo ciclo. Incluye espera estacional, preparación, desarrollo y procesamiento previo a esa venta, sin duplicar días de `productionPeriod`. No es el tiempo restante desde la foto ni garantiza utilidad neta. Puede ser 0 si no hay interrupción. |
-| `careDetails` | Cuidados estimados por ciclo, como preparación del terreno, siembra, fertilización, control de plagas, riego, deshierbe, cosecha o poscosecha. Cada elemento incluye actividad, descripción, frecuencia y costo estimado en quetzales. |
-| `minimumExpectedExpenses` | Gasto mínimo estimado por ciclo, en quetzales. Considera actividades e insumos como mano de obra, fertilizantes, transporte y control de plagas, según lo visible o lo indicado. |
 | `yieldPerHectare` | Rendimiento estimado en `mainSalesUnit` de `productPresentation` por hectárea (10000 m²) y ciclo completo: `minimum` para una cosecha normal y saludable y `maximum` para una excelente y saludable; ambos positivos y ordenados. `description` explica referencias, manejo y conversiones de procesamiento. Incluye todos los cortes una sola vez; no son datos consultados/verificados ni récords teóricos. |
 | `expectedProduction` | Potencial saludable calculado en el servidor: cada rendimiento de `yieldPerHectare × landUsed.squareMeters / 10000`, redondeado a dos decimales. No se reduce por daños actuales: mínimo normal saludable y máximo excelente saludable, no peor caso absoluto. |
 | `estimatedMinimumRevenue` | Ingreso bruto mínimo por ciclo en GTQ: `expectedProduction.minimum × recentProductionPrices.minimum`. |
-| `estimatedExpectedRevenue` | Ingreso bruto estimado por ciclo en GTQ: `((expectedProduction.minimum + expectedProduction.maximum) / 2) × recentProductionPrices.average`. El punto medio es un escenario central, no una media estadística verificada. |
+| `estimatedExpectedRevenue` | Ingreso bruto estimado por ciclo en GTQ. v3: `expectedProduction.expected × recentProductionPrices.average`. v2: `((expectedProduction.minimum + expectedProduction.maximum) / 2) × recentProductionPrices.average`. Es un escenario central, no una media estadística verificada. |
 | `estimatedMaximumRevenue` | Ingreso bruto máximo por ciclo en GTQ: `expectedProduction.maximum × recentProductionPrices.maximum`. |
 | `localMarketHealth` | Valoración heurística del mercado local según demanda, estabilidad de precios, competencia, estacionalidad y facilidad de venta. Incluye un `score` de 0 a 100, un `status` y una justificación. Para mantenerlos coherentes, se usan estos rangos: 0-20 muy desfavorable, 21-40 desfavorable, 41-60 estable, 61-80 favorable y 81-100 muy favorable. |
 | `riskPercentage` | Riesgo global estimado de 0 a 100. Un porcentaje alto significa mayor riesgo productivo o de inversión. |
@@ -99,22 +102,13 @@ Los valores siguientes son ilustrativos; no representan datos observados de un p
     "landUsed": {
       "squareMeters": 7000,
       "source": "assumed",
-      "description": "Supuesto ilustrativo de 1 manzana, usando aproximadamente 7000 m², para calcular producción y gastos de esta parcela de maíz; no es una superficie observada ni un promedio verificado."
+      "description": "Supuesto ilustrativo de 1 manzana, usando aproximadamente 7000 m², para calcular producción de esta parcela de maíz; no es una superficie observada ni un promedio verificado."
     },
     "nonProductionPeriod": {
       "minimumDays": 130,
       "maximumDays": 180,
       "description": "Desde el cierre de la cosecha anterior hasta vender grano seco del nuevo ciclo: preparación, siembra, desarrollo, cosecha y secado, suponiendo resiembra sin espera estacional adicional."
     },
-    "careDetails": [
-      {
-        "activity": "Deshierbe",
-        "description": "Control de maleza durante el ciclo.",
-        "frequency": "2 veces por ciclo",
-        "estimatedCost": 400
-      }
-    ],
-    "minimumExpectedExpenses": 2500,
     "yieldPerHectare": {
       "minimum": 30,
       "maximum": 50,
@@ -142,25 +136,25 @@ Los valores siguientes son ilustrativos; no representan datos observados de un p
 }
 ```
 
-Los precios y gastos del ejemplo están en quetzales. Cada precio de `recentProductionPrices` es por un quintal de grano seco porque esa es la presentación indicada y la unidad definida en `mainSalesUnit`; representa venta minorista rural al consumidor final, no precio pagado al productor. Los valores son ilustrativos y no cotizaciones reales.
+Los precios y los ingresos del ejemplo están en quetzales. Cada precio de `recentProductionPrices` es por un quintal de grano seco porque esa es la presentación indicada y la unidad definida en `mainSalesUnit`; representa venta minorista rural al consumidor final, no precio pagado al productor. Los valores son ilustrativos y no cotizaciones reales.
 
 ## Interpretación y limitaciones
 
 - Los tres ingresos se calculan en el servidor con producción y precios existentes, se redondean a dos decimales y corresponden a **un ciclo completo**, no a un mes. Suponen vender toda la producción en `mainSalesUnit` y `productPresentation` a los precios minoristas estimados; no garantizan ventas ni representan necesariamente ingresos pagados al productor.
-- Son ingresos **brutos de escenarios saludables**, sin restar `minimumExpectedExpenses`. No se vuelve a multiplicar por `landUsed` ni a descontar riesgo o puntuaciones: la superficie ya se aplicó al rendimiento saludable. El estado actual y sus riesgos se informan por separado; estos montos no pronostican ventas de un cultivo dañado. Los tiempos no prorratean los ingresos.
+- Son ingresos **brutos de escenarios saludables**, sin restar gastos. El flujo `crop` ya no estima ni devuelve el desglose de costos ni el total de gastos. No se vuelve a multiplicar por `landUsed` ni a descontar riesgo o puntuaciones: la superficie ya se aplicó al rendimiento saludable. El estado actual y sus riesgos se informan por separado; estos montos no pronostican ventas de un cultivo dañado. Los tiempos no prorratean los ingresos.
 - **Cambio de interpretación:** `expectedProduction` ahora representa potencial saludable por superficie, no producción reducida por daños observados. `harvestCycle` se calcula con las ventanas activa e inactiva, en lugar de ser una estimación independiente. No se cambian los nombres de los ingresos ni sus fórmulas.
-- Los extremos temporales describen un escenario corto y uno largo coherentes. Para producción continua se declara una ventana de referencia (por ejemplo 365 días), con período inactivo 0, y rendimiento/gastos para esa misma ventana. No se multiplica la producción por los cortes de nuevo. Los días de procesamiento se asignan una sola vez según los hitos de venta.
-- Superficie y rendimientos deben ser finitos y positivos, precios y costos finitos no negativos y rangos ordenados. El origen de superficie debe ser `provided`, `inferred` o `assumed`; los períodos deben ser enteros seguros y ordenados (activo positivo, inactivo no negativo). La suma de `careDetails[].estimatedCost` debe coincidir con `minimumExpectedExpenses` con tolerancia de Q0.01, y el `status` del mercado debe corresponder al `score`. Datos inconsistentes o cálculos que desbordan generan HTTP `502`.
+- Los extremos temporales describen un escenario corto y uno largo coherentes. Para producción continua se declara una ventana de referencia (por ejemplo 365 días), con período inactivo 0, y rendimiento para esa misma ventana. No se multiplica la producción por los cortes de nuevo. Los días de procesamiento se asignan una sola vez según los hitos de venta.
+- Superficie y rendimientos deben ser finitos y positivos, precios finitos no negativos y rangos ordenados. El origen de superficie debe ser `provided`, `inferred` o `assumed`; los períodos deben ser enteros seguros y ordenados (activo positivo, inactivo no negativo). El `status` del mercado debe corresponder al `score`. Datos inconsistentes o cálculos que desbordan generan HTTP `502`.
 - Son **estimaciones generadas por IA** a partir de las imágenes y el contexto enviado; no son cotizaciones, diagnósticos agronómicos ni datos de mercado consultados en tiempo real.
 - El análisis puede consultar un índice local de precios históricos MAGA cuando está generado. No consulta servicios externos ni afirma que esos datos sean cotizaciones actuales. Sin coincidencia confiable, conserva la estimación prudente no verificada del modelo.
-- La producción y los gastos dependen mucho del tamaño del terreno y de la cantidad de plantas. Si esos datos no se ven en las imágenes, proporcionar una estimación de área o cantidad en `specialObservations` puede mejorar el resultado.
+- La producción depende mucho del tamaño del terreno y de la cantidad de plantas. Si esos datos no se ven en las imágenes, proporcionar una estimación de área o cantidad en `specialObservations` puede mejorar el resultado.
 - Si se requiere una forma concreta de venta, indícala en `productType` o `specialObservations` (por ejemplo, “café para vender maduro” o “café para vender en pergamino”). La unidad, el precio y la producción estimados corresponderán a esa presentación. Cuando la venta implique procesamiento, la cantidad producida será la del producto procesado estimado.
 - Si no se indica la presentación, la API elige la que estima más común para la venta minorista rural. Esa elección es una estimación del modelo, no una validación de la preferencia del productor.
 - La salud de las plantas y la limpieza del terreno se estiman solo con lo que es visible. Una imagen parcial o poco clara reduce la precisión.
 - Cuando `matchesExpectedProductType` sea `false`, los campos obligatorios siguen completos solo si el cultivo de referencia indicado es identificable, pero se etiquetan como escenario hipotético; no describen el cultivo que aparece en las imágenes. Si el cultivo de referencia tampoco se identifica, las descripciones explican la limitación.
 - Los precios minoristas se presentan en quetzales por la unidad principal elegida por el análisis. Para comparar resultados o calcular ingresos, primero hay que confirmar que la unidad y su equivalencia sean adecuadas para el producto y el mercado local rural.
-- La clasificación requiere una llamada al modelo y el análisis del flujo seleccionado requiere otra. Por ello, una solicitud exitosa ahora implica dos llamadas al modelo.
-- El prompt agrícola está versionado en `src/services/cropAnalysisService.js` (`SYSTEM_PROMPT_VERSION`). Para revertir sus instrucciones, restaura la versión anterior del prompt y actualiza esa constante; el esquema de respuesta y los cálculos determinísticos del servidor son independientes de la versión.
+- La clasificación requiere una llamada al modelo. En v2 el análisis requiere otra; en v3 se hacen las llamadas visual, de mercado y, si no hay un perfil reutilizable, agronómica + auditoría (y como máximo una revisión).
+- Los prompts v3 están versionados en `src/services/crop*Service.js` (`*_PROMPT_VERSION`) y el prompt v2 en `src/services/cropAnalysisLegacyService.js`. Para volver al motor anterior sin desplegar código, usa `CROP_ANALYSIS_ENGINE=v2`.
 
 ## Referencias históricas de precios MAGA
 

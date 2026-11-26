@@ -20,7 +20,7 @@ const NON_CROP_PRODUCT_TERMS = new Set([
   'tilapia',
 ]);
 
-const PRESENTATION_MARKERS = [
+export const PRESENTATION_MARKERS = [
   ['azucar'],
   ['cereza'],
   ['conserva', 'enlatado', 'enlatada'],

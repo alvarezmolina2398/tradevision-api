@@ -186,6 +186,8 @@ const cropDetailsSchema = {
         windowDays: { type: 'integer' },
         sampleSize: { type: 'integer' },
         quality: { type: 'string' },
+        salesChannel: { type: 'string', enum: ['retail', 'wholesale', 'farmgate'], description: 'Canal al que corresponde el precio (v3).' },
+        fallbackReason: { type: 'string', description: 'Motivo por el que no se usó MAGA cuando el precio es del modelo (v3).' },
         analyzedAt: { type: 'string', description: 'Fecha (YYYY-MM-DD) en que se calculó el análisis.' },
         description: { type: 'string' },
       },
@@ -226,19 +228,6 @@ const cropDetailsSchema = {
         description: { type: 'string' },
       },
     },
-    careDetails: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          activity: { type: 'string' },
-          description: { type: 'string' },
-          frequency: { type: 'string' },
-          estimatedCost: { type: 'number' },
-        },
-      },
-    },
-    minimumExpectedExpenses: { type: 'number' },
     estimatedMinimumRevenue: {
       type: 'number',
       minimum: 0,
@@ -247,7 +236,7 @@ const cropDetailsSchema = {
     estimatedExpectedRevenue: {
       type: 'number',
       minimum: 0,
-      description: 'Ingreso bruto estimado por ciclo en GTQ: punto medio de producción por precio promedio.',
+      description: 'Ingreso bruto estimado por ciclo en GTQ. v3: producción esperada por precio promedio; v2: punto medio de producción por precio promedio.',
     },
     estimatedMaximumRevenue: {
       type: 'number',
@@ -259,6 +248,7 @@ const cropDetailsSchema = {
       description: 'Potencial saludable por ciclo: rendimiento por hectárea por superficie / 10000; mínimo normal, máximo excelente.',
       properties: {
         minimum: { type: 'number' },
+        expected: { type: 'number', description: 'Producción esperada (v3).' },
         maximum: { type: 'number' },
       },
     },
@@ -267,6 +257,7 @@ const cropDetailsSchema = {
       required: ['minimum', 'maximum', 'description'],
       properties: {
         minimum: { type: 'number', minimum: 0 },
+        expected: { type: 'number', minimum: 0, description: 'Rendimiento esperado (v3).' },
         maximum: { type: 'number', minimum: 0 },
         description: { type: 'string' },
       },
@@ -283,6 +274,11 @@ const cropDetailsSchema = {
     riskFactors: { type: 'array', items: { type: 'string' } },
     plantHealthPercentage: { type: 'integer' },
     landCleanlinessPercentage: { type: 'integer' },
+    estimationMetadata: {
+      type: 'object',
+      additionalProperties: true,
+      description: 'Trazabilidad del motor v3: perfil, consenso, origen de superficie/unidad/precio, evidencia visual y advertencias.',
+    },
   },
 };
 

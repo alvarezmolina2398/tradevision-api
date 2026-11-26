@@ -22,3 +22,25 @@ export const getOpenAIClient = () => {
 
   return client;
 };
+
+/**
+ * Solicita una respuesta JSON con esquema estricto y la devuelve ya parseada.
+ * @throws {Error} si el modelo no devuelve contenido.
+ */
+export const createStructuredCompletion = async ({ name, schema, messages, model, timeoutMs }) => {
+  const completion = await getOpenAIClient().chat.completions.create(
+    {
+      model: model || config.openai.model,
+      messages,
+      response_format: {
+        type: 'json_schema',
+        json_schema: { name, strict: true, schema },
+      },
+    },
+    timeoutMs ? { timeout: timeoutMs, maxRetries: 0 } : undefined
+  );
+
+  const content = completion.choices[0]?.message?.content;
+  if (!content) throw new Error(`El modelo no devolvió una respuesta válida para ${name}.`);
+  return JSON.parse(content);
+};

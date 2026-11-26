@@ -337,20 +337,29 @@ const queryRows = (database, product, actor, market, measures, now) => {
   );
 };
 
-export const isMagaReferenceCompatible = (reference, details) => {
+export const isMagaReferenceCompatible = (reference, details) =>
+  details?.matchesExpectedProductType === true &&
+  isMagaReferenceCompatibleWithScenario(reference, {
+    cropType: details.cropType,
+    presentationName: details.productPresentation?.name,
+    unit: details.mainSalesUnit,
+  });
+
+// Compatibilidad basada solo en el escenario textual (cultivo, presentación y unidad);
+// no depende de ninguna evaluación visual.
+export const isMagaReferenceCompatibleWithScenario = (reference, { cropType, presentationName, unit }) => {
   if (
     !reference ||
-    details.matchesExpectedProductType !== true ||
     isClearlyNonCropProduct(reference.matchedProduct) ||
-    !hasCompatiblePresentation(details.productPresentation?.name, reference.matchedProduct)
+    !hasCompatiblePresentation(presentationName, reference.matchedProduct)
   ) {
     return false;
   }
 
-  const requestedCrop = normalizeMagaText(details.cropType);
+  const requestedCrop = normalizeMagaText(cropType);
   const expectedCrop = normalizeMagaText(reference.requestedProduct);
   const matchedProduct = normalizeMagaText(reference.matchedProduct);
-  const cropTokens = getProductTokens(details.cropType);
+  const cropTokens = getProductTokens(cropType);
   const expectedTokens = getProductTokens(reference.requestedProduct);
   const productTokens = new Set(getProductTokens(reference.matchedProduct));
   const cropMatchesExpected = requestedCrop === expectedCrop ||
@@ -358,7 +367,7 @@ export const isMagaReferenceCompatible = (reference, details) => {
     (cropTokens.length > 0 && cropTokens.every((token) => productTokens.has(token)));
 
   if (!cropMatchesExpected || !matchedProduct) return false;
-  return getMagaPricesInUnit(reference, details.mainSalesUnit) !== null;
+  return getMagaPricesInUnit(reference, unit) !== null;
 };
 
 export const getMagaPricesInUnit = (reference, unit) => {

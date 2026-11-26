@@ -18,10 +18,6 @@ const cropDetails = {
     maximumDays: 180,
     description: 'Desde el cierre anterior hasta vender grano seco del nuevo ciclo',
   },
-  careDetails: [
-    { activity: 'Limpia', description: 'Deshierbe', frequency: '2 por ciclo', estimatedCost: 400 },
-  ],
-  minimumExpectedExpenses: 400,
   yieldPerHectare: { minimum: 20, maximum: 35, description: 'Quintales por hectarea por ciclo saludable' },
   localMarketHealth: { score: 70, status: 'favorable', description: 'Demanda estable' },
   riskPercentage: 35,
@@ -53,11 +49,15 @@ const multipartBody = (observations, imageCount = 1) => Buffer.from([
 test('crop response contract and HTTP serialization', async (t) => {
   const previousApiKey = config.apiKey;
   const previousOpenAIKey = config.openai.apiKey;
+  const previousEngine = config.crop.engine;
   config.apiKey = 'crop-test-key';
   config.openai.apiKey = 'crop-test-openai-key';
+  // Esta suite cubre el motor legacy v2 (rollback con CROP_ANALYSIS_ENGINE=v2).
+  config.crop.engine = 'v2';
   t.after(() => {
     config.apiKey = previousApiKey;
     config.openai.apiKey = previousOpenAIKey;
+    config.crop.engine = previousEngine;
   });
 
   let modelDetails;
@@ -131,7 +131,10 @@ test('crop response contract and HTTP serialization', async (t) => {
     for (const field of ['landUsed', 'nonProductionPeriod', 'productionPeriod', 'yieldPerHectare']) {
       assert.ok(modelSchema.required.includes(field));
       assert.equal(modelSchema.properties[field].additionalProperties, false);
-      assert.deepEqual(httpSchema.properties[field].properties, modelSchema.properties[field].properties);
+      // El contrato HTTP es un superconjunto aditivo del esquema v2 del modelo.
+      for (const [property, definition] of Object.entries(modelSchema.properties[field].properties)) {
+        assert.deepEqual(httpSchema.properties[field].properties[property], definition);
+      }
       assert.equal(traditionalSchema.properties[field], undefined);
     }
     assert.equal(modelSchema.properties.landUsed.properties.squareMeters.minimum, 0);
@@ -152,7 +155,7 @@ test('crop response contract and HTTP serialization', async (t) => {
     assert.ok(prompt.includes('cosecha excelente y saludable'));
     assert.ok(prompt.includes('No reduzcas este potencial saludable'));
     assert.ok(prompt.includes('Incluye todos los cortes'));
-    assert.ok(prompt.includes('Versión del prompt agrícola: 2.1.0'));
+    assert.ok(prompt.includes('Versión del prompt agrícola: 2.2.0'));
     assert.ok(prompt.includes('REGLAS PRIORITARIAS DE CONFIABILIDAD Y COHERENCIA'));
     assert.ok(prompt.includes('no representa el terreno real ni un promedio comprobado'));
     assert.ok(prompt.includes('unidad completa de mainSalesUnit'));
@@ -217,6 +220,11 @@ test('crop response contract and HTTP serialization', async (t) => {
       assert.equal(modelSchema.properties[field], undefined);
       assert.equal(httpSchema.properties[field].type, 'object');
     }
+    for (const field of ['careDetails', 'minimumExpectedExpenses']) {
+      assert.equal(modelSchema.properties[field], undefined);
+      assert.ok(!modelSchema.required.includes(field));
+      assert.equal(httpSchema.properties[field], undefined);
+    }
   });
 
   for (const [name, overrides, expected] of [
@@ -231,11 +239,7 @@ test('crop response contract and HTTP serialization', async (t) => {
       yieldPerHectare: { ...cropDetails.yieldPerHectare, minimum: 10, maximum: 10 },
       recentProductionPrices: { minimum: 200, average: 200, maximum: 200 },
     }, [2000, 2000, 2000]],
-    ['area scaling without extra cost, time or risk adjustment', {
-      minimumExpectedExpenses: 10000,
-      careDetails: [
-        { activity: 'Cuidado', description: 'Costos del ciclo', frequency: '1 ciclo', estimatedCost: 10000 },
-      ],
+    ['area scaling without extra time or risk adjustment', {
       riskPercentage: 100,
       landUsed: { ...cropDetails.landUsed, squareMeters: 20000 },
       nonProductionPeriod: { ...cropDetails.nonProductionPeriod, maximumDays: 365 },
@@ -358,13 +362,6 @@ test('crop response contract and HTTP serialization', async (t) => {
     }],
     ['nonnumeric average price', {
       recentProductionPrices: { minimum: 150, average: null, maximum: 260 },
-    }],
-    ['care costs inconsistent with cycle expenses', { minimumExpectedExpenses: 500 }],
-    ['negative care cost', {
-      careDetails: [
-        { activity: 'Limpia', description: 'Deshierbe', frequency: '2 por ciclo', estimatedCost: -1 },
-      ],
-      minimumExpectedExpenses: -1,
     }],
     ['market status inconsistent with score', {
       localMarketHealth: { score: 90, status: 'favorable', description: 'Demanda estable' },
