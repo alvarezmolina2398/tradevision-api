@@ -54,6 +54,9 @@ export const config = {
     projectionMode: process.env.TRADITIONAL_PROJECTION_MODE === 'single_stock'
       ? 'single_stock'
       : 'visible_mix_restock',
+    // balanced: la reposición se descarta ante evidencia en contra o, sin auditor, si la demanda no es consistente.
+    // strict exige aprobación y demanda consistente.
+    validationPolicy: process.env.TRADITIONAL_VALIDATION_POLICY === 'strict' ? 'strict' : 'balanced',
     // La especificación permite como máximo una revisión comercial por solicitud.
     maxRevisions: process.env.TRADITIONAL_MAX_REVISIONS === '0' ? 0 : 1,
     visualModel: process.env.OPENAI_TRADITIONAL_VISUAL_MODEL || undefined,

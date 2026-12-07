@@ -2,7 +2,7 @@ import { config } from '../config.js';
 import { createStructuredCompletion } from './openaiClient.js';
 import { VISUAL_SCHEMA } from './traditionalSchemas.js';
 
-export const TRADITIONAL_VISUAL_PROMPT_VERSION = '2.0.0';
+export const TRADITIONAL_VISUAL_PROMPT_VERSION = '2.1.0';
 
 export const TRADITIONAL_VISUAL_SYSTEM_PROMPT = `Versión del prompt visual tradicional: ${TRADITIONAL_VISUAL_PROMPT_VERSION}.
 
@@ -39,8 +39,13 @@ REGLAS NO NEGOCIABLES
 - Clasifica businessModel como retail, service, production, mixed o unknown.
 - Identifica mercancía, herramientas y equipo en registros separados. No estimes
   ingresos por herramientas o por servicios. No asignes precios.
-- Evalúa limpieza, abastecimiento, organización y visibilidad solo cuando sean
-  observables y aplicables; en otro caso devuelve null.
+- Califica limpieza, abastecimiento, organización y visibilidad con enteros de 0 a 100
+  (nunca uses escalas de 1 a 5 ni de 1 a 10). Referencia: 0-20 crítico, 21-40
+  deficiente, 41-60 aceptable, 61-80 bueno, 81-100 excelente. Reserva valores menores
+  a 20 para condiciones graves claramente visibles.
+- Califica según el estándar del giro observado: no penalices un taller, servicio o
+  producción por no parecer una tienda (virutas, polvo o herramientas propias del
+  trabajo no equivalen a abandono). Devuelve null en una dimensión no observable o no aplicable.
 - Usa como imageIds y evidenceImageIds únicamente los identificadores de imagen recibidos.
 - Devuelve únicamente el JSON del esquema, con textos en español.`;
 

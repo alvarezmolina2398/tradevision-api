@@ -2,7 +2,7 @@ import { config } from '../config.js';
 import { createStructuredCompletion } from './openaiClient.js';
 import { AUDIT_SCHEMA, ISSUE_CODES, ISSUE_TARGET_TYPES } from './traditionalSchemas.js';
 
-export const TRADITIONAL_AUDIT_PROMPT_VERSION = '2.0.0';
+export const TRADITIONAL_AUDIT_PROMPT_VERSION = '2.1.0';
 
 export const TRADITIONAL_AUDIT_SYSTEM_PROMPT = `Versión del prompt de auditoría tradicional: ${TRADITIONAL_AUDIT_PROMPT_VERSION}.
 
@@ -24,8 +24,14 @@ de Guatemala. Revisa independientemente los parámetros y sus resultados.
   de corrección. Si faltan datos, indica qué resultado debe quedar no estimable.
 - Para cada issue usa targetType (price, cost, turnover, demand, expenses o general)
   y targetId: el groupId para price/cost, la categoría para turnover o null.
-- decision: "approve" si es plausible, "revise" si requiere corrección,
-  "insufficient_evidence" si no se puede proyectar ventas de forma defendible.
+- En mercancía de compra frecuente la reposición dentro del mes es habitual; no la
+  rechaces solo por superar 100% si el giro y la demanda la respaldan.
+- Usa severity "high" solo cuando un dato invalida el resultado (unidad equivocada,
+  precio o rotación imposibles), no por incertidumbre normal o falta de datos externos.
+- decision: "approve" si es plausible dentro de una incertidumbre razonable, aunque
+  tengas observaciones menores (repórtalas con severity low o medium); "revise" solo si
+  un problema cambia materialmente los resultados; "insufficient_evidence" si no se
+  puede proyectar ventas de forma defendible.
 - Devuelve JSON con decision, issues y limitations; no reemplaces los totales calculados.`;
 
 /** Auditoría independiente; no recibe imágenes ni instrucciones de aprobar. */

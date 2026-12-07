@@ -117,6 +117,7 @@ export const mapTraditionalResponse = ({
       },
       revenueScope: 'visible_merchandise_only',
       projectionMode,
+      validationPolicy: final?.validationPolicy ?? null,
       restockRemoved: final?.restockRemoved ?? false,
       businessModel: visual.businessModel,
       evidenceStatus: visual.evidenceStatus,

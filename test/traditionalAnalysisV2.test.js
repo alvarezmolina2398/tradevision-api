@@ -197,11 +197,26 @@ test('unsupported restock is revised once; unresolved restock is capped (T18/T32
   });
 
   await t.test('auditor unavailable degrades restock instead of failing', async (t) => {
-    setupAgents(t, { traditional_audit: () => new Error('timeout') });
+    setupAgents(t, {
+      traditional_audit: () => new Error('timeout'),
+      traditional_commercial: () => baseCommercial({
+        demandReference: { ...baseCommercial().demandReference, averageTicketGTQ: null },
+      }),
+    });
     const details = await run();
     assert.deepEqual(scenarioValues(details, 'revenue'), [60, 120, 120]);
     assert.equal(details.analysisMetadata.auditStatus, 'unavailable');
     assert.equal(details.analysisMetadata.confidence, 'low');
+  });
+
+  await t.test('balanced keeps restock without auditor only when demand is consistent', async (t) => {
+    setupAgents(t, { traditional_audit: () => new Error('timeout') });
+    const details = await run();
+    assert.equal(details.analysisMetadata.demandCheck, 'consistent');
+    assert.equal(details.analysisMetadata.restockRemoved, false);
+    assert.equal(details.analysisMetadata.confidence, 'low');
+    const strict = await run({ validationPolicy: 'strict' });
+    assert.equal(strict.analysisMetadata.restockRemoved, true);
   });
 
   await t.test('a failed re-audit keeps the first audit findings', async (t) => {
@@ -364,7 +379,7 @@ test('edge economics: zero turnover, losses, unknown fixed costs and unknown tic
     assert.equal(details.analysisMetadata.metricStatus.profit, 'insufficient_evidence');
   });
 
-  await t.test('unknown ticket skips the demand cross-check', async (t) => {
+  await t.test('unknown ticket skips the demand cross-check without dropping restock (balanced)', async (t) => {
     setupAgents(t, {
       traditional_commercial: () => baseCommercial({
         demandReference: { ...baseCommercial().demandReference, averageTicketGTQ: null },
@@ -373,10 +388,44 @@ test('edge economics: zero turnover, losses, unknown fixed costs and unknown tic
     const details = await run();
     assert.equal(details.financialScenarios.expected.impliedDailyTransactions, null);
     assert.equal(details.analysisMetadata.demandCheck, 'unavailable');
-    assert.equal(details.analysisMetadata.restockRemoved, true, 'Sin contraste de demanda no hay reposición');
-    assert.equal(details.estimatedMaximumRevenue, 120);
+    assert.equal(details.analysisMetadata.validationPolicy, 'balanced');
+    assert.equal(details.analysisMetadata.restockRemoved, false);
+    assert.equal(details.estimatedMaximumRevenue, 180);
+    assert.equal(details.analysisMetadata.confidence, 'medium');
     assert.equal(details.analysisMetadata.metricStatus.ticket, 'insufficient_evidence');
     assert.ok(details.analysisMetadata.limitations.some((item) => /contrastar la rotación/.test(item)));
+  });
+
+  await t.test('strict policy removes restock without a demand cross-check', async (t) => {
+    setupAgents(t, {
+      traditional_commercial: () => baseCommercial({
+        demandReference: { ...baseCommercial().demandReference, averageTicketGTQ: null },
+      }),
+    });
+    const details = await run({ validationPolicy: 'strict' });
+    assert.equal(details.analysisMetadata.restockRemoved, true, 'Sin contraste de demanda no hay reposición');
+    assert.equal(details.estimatedMaximumRevenue, 120);
+    assert.equal(details.analysisMetadata.confidence, 'low');
+  });
+
+  await t.test('balanced keeps restock when the audit only raises medium issues', async (t) => {
+    const revise = () => ({
+      decision: 'revise',
+      issues: [{
+        code: 'IMPLAUSIBLE_TURNOVER', severity: 'medium', targetType: 'turnover', targetId: 'bebidas',
+        reason: 'La rotación podría ser algo alta.', action: 'Revisar la rotación.',
+      }],
+      limitations: [],
+    });
+    setupAgents(t, { traditional_audit: revise });
+    const balanced = await run();
+    assert.equal(balanced.analysisMetadata.restockRemoved, false);
+    assert.equal(balanced.estimatedMaximumRevenue, 180);
+    assert.ok(balanced.analysisMetadata.warnings.some((item) => /podría ser algo alta/.test(item)));
+
+    const strict = await run({ validationPolicy: 'strict' });
+    assert.equal(strict.analysisMetadata.restockRemoved, true);
+    assert.equal(strict.estimatedMaximumRevenue, 120);
   });
 });
 

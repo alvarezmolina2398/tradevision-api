@@ -97,7 +97,8 @@ const evaluateProfile = ({ profile, inventory, workTools, projectionMode }) => {
  * precio no defendible, elimina reposición no aprobada y bloquea las métricas que
  * no se pueden sostener. Nunca introduce cifras alternativas.
  */
-const resolveFinal = ({ state, audit, auditStatus, inventory, projectionMode, warnings }) => {
+const resolveFinal = ({ state, audit, auditStatus, inventory, projectionMode, validationPolicy, warnings }) => {
+  const strict = validationPolicy === 'strict';
   const { normalized } = state.validation;
   const unresolvedAudit = audit && audit.decision !== 'approve' ? audit.issues : [];
   const highAudit = unresolvedAudit.filter((item) => item.severity === 'high');
@@ -139,10 +140,16 @@ const resolveFinal = ({ state, audit, auditStatus, inventory, projectionMode, wa
   const capCategories = new Set();
   for (const [key, entry] of normalized.turnover) {
     if (entry.status !== 'valid' || entry.range.maximum <= 100) continue;
-    const restockRejected = projectionMode === 'single_stock' || !entry.restockAssumed ||
-      audit?.decision !== 'approve' ||
-      // La reposición también exige que la demanda implícita sea coherente con la referencia.
-      state.demandCheck.status !== 'consistent' ||
+    const restockUnsupported = strict
+      // Estricta: exige aprobación explícita y demanda implícita coherente con la referencia.
+      ? audit?.decision !== 'approve' || state.demandCheck.status !== 'consistent'
+      // Balanceada: se rechaza ante evidencia en contra (demanda contradictoria o hallazgo grave). Sin auditoría
+      // se exige al menos un contraste independiente: la demanda debe ser consistente. Con insufficient_evidence
+      // la proyección completa ya queda bloqueada, así que no se evalúa aquí.
+      : state.demandCheck.status === 'mismatch' ||
+        (auditStatus === 'unavailable' && state.demandCheck.status !== 'consistent') ||
+        highAudit.some((item) => item.targetType === 'demand' || targets(item, 'turnover', key));
+    const restockRejected = projectionMode === 'single_stock' || !entry.restockAssumed || restockUnsupported ||
       unresolvedAudit.some((item) => item.code === 'UNSUPPORTED_RESTOCK' &&
         (targets(item, 'turnover', key) || item.targetType === 'general'));
     if (restockRejected) capCategories.add(key);
@@ -176,8 +183,13 @@ const resolveFinal = ({ state, audit, auditStatus, inventory, projectionMode, wa
   const degraded = excludedGroups.length > 0 || restockRemoved || revenueBlocked || expensesBlocked ||
     unknownCostIds.size > 0 || remainingInvalidTurnover;
   let confidence = 'medium';
-  if (auditStatus === 'unavailable' || audit?.decision !== 'approve' || demandCheck.status !== 'consistent' || degraded) {
+  const lowConfidence = strict
+    ? audit?.decision !== 'approve' || demandCheck.status !== 'consistent'
+    : audit?.decision === 'insufficient_evidence' || highAudit.length > 0 || demandCheck.status === 'mismatch';
+  if (auditStatus === 'unavailable' || lowConfidence || degraded) {
     confidence = 'low';
+  } else if (audit?.decision !== 'approve' || demandCheck.status !== 'consistent') {
+    confidence = 'medium';
   } else if (inventory.every((group) => !group.ambiguousOverlap) && state.serverIssues.length === 0) {
     confidence = 'high';
   }
@@ -193,6 +205,7 @@ const resolveFinal = ({ state, audit, auditStatus, inventory, projectionMode, wa
     },
     demandCheck: demandCheck.status,
     restockRemoved,
+    validationPolicy: strict ? 'strict' : 'balanced',
     confidence,
     auditStatus,
     assumptions: state.profile.assumptions ?? [],
@@ -208,6 +221,7 @@ const resolveFinal = ({ state, audit, auditStatus, inventory, projectionMode, wa
 export const analyzeStoreImagesV2 = async (images, expectedProductType, specialObservations = '', {
   logger,
   projectionMode = config.traditional.projectionMode,
+  validationPolicy = config.traditional.validationPolicy,
   maxRevisions = config.traditional.maxRevisions,
 } = {}) => {
   const uniqueImages = deduplicateImages(images);
@@ -288,7 +302,7 @@ export const analyzeStoreImagesV2 = async (images, expectedProductType, specialO
       else auditStatus = audit.decision === 'insufficient_evidence' ? 'insufficient_evidence' : 'unresolved';
     }
 
-    final = resolveFinal({ state, audit, auditStatus, inventory, projectionMode, warnings });
+    final = resolveFinal({ state, audit, auditStatus, inventory, projectionMode, validationPolicy, warnings });
   }
 
   const details = mapTraditionalResponse({
