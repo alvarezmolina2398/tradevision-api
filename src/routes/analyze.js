@@ -4,6 +4,9 @@ import { config } from '../config.js';
 import { BUSINESS_FLOWS, classifyBusinessFlow } from '../services/businessFlowClassifier.js';
 import { analyzeCropImages } from '../services/cropAnalysisService.js';
 import { analyzeStoreImages } from '../services/storeAnalysisService.js';
+import { createAnalysisPersistence } from '../services/analysisPersistenceService.js';
+
+const persistenceContext = Symbol('analysisPersistence');
 
 // Códigos de error que emite @fastify/multipart al superar los límites configurados.
 const MULTIPART_LIMIT_ERROR_CODES = new Set([
@@ -44,7 +47,8 @@ const validateApiKey = async (request, reply) => {
  *   se superan los límites de subida.
  */
 const collectMultipart = async (request) => {
-  const images = [];
+  const context = request[persistenceContext];
+  const images = context.request.images;
   let expectedProductType = '';
   let specialObservations = '';
 
@@ -52,9 +56,11 @@ const collectMultipart = async (request) => {
     if (part.type === 'field') {
       if (part.fieldname === 'productType' && typeof part.value === 'string') {
         expectedProductType = part.value.trim();
+        context.request.productType = expectedProductType;
       }
       if (part.fieldname === 'specialObservations' && typeof part.value === 'string') {
         specialObservations = part.value.trim();
+        context.request.specialObservations = specialObservations;
       }
       continue;
     }
@@ -82,6 +88,26 @@ const inventoryConsumptionScenarioSchema = {
     monthlyConsumptionPercentage: { type: 'number' },
     monthlyInventoryConsumedValue: { type: 'number' },
     coverageDays: { type: 'number' },
+  },
+};
+
+const nullableNumber = { type: ['number', 'null'] };
+
+const traditionalFinancialScenarioSchema = {
+  type: 'object',
+  properties: {
+    revenue: { type: 'number' },
+    revenueWithoutRestock: { type: 'number' },
+    costOfGoodsSold: nullableNumber,
+    additionalVariableExpenses: nullableNumber,
+    fixedExpenses: nullableNumber,
+    totalExpenses: nullableNumber,
+    grossProfit: nullableNumber,
+    contributionProfit: nullableNumber,
+    operatingProfit: nullableNumber,
+    impliedDailyTransactions: nullableNumber,
+    weightedTurnoverPercent: nullableNumber,
+    coverageDays: nullableNumber,
   },
 };
 
@@ -138,6 +164,31 @@ const traditionalDetailsSchema = {
     organizationScore: { type: 'integer' },
     visibilityScore: { type: 'integer' },
     overallStoreScore: { type: 'integer' },
+    // Bloques del motor v2 (TRADITIONAL_ANALYSIS_ENGINE=v2). En v2 los campos numéricos
+    // anteriores valen 0 cuando la métrica no es estimable; ver analysisMetadata.metricStatus.
+    visibleInventoryRange: {
+      type: 'object',
+      description: 'Rango monetario (GTQ) de la mercancía visible valorizada, por incertidumbre de conteo y precio (v2).',
+      properties: {
+        minimum: { type: 'number' },
+        expected: { type: 'number' },
+        maximum: { type: 'number' },
+      },
+    },
+    financialScenarios: {
+      type: ['object', 'null'],
+      description: 'Ventas, costos y utilidad atribuibles a la mercancía visible por escenario; null si no es estimable (v2).',
+      properties: {
+        minimum: traditionalFinancialScenarioSchema,
+        expected: traditionalFinancialScenarioSchema,
+        maximum: traditionalFinancialScenarioSchema,
+      },
+    },
+    analysisMetadata: {
+      type: 'object',
+      additionalProperties: true,
+      description: 'Trazabilidad del motor v2: alcance, modo de proyección, evidencia, estado por métrica, auditoría, supuestos y advertencias.',
+    },
   },
 };
 
@@ -311,12 +362,33 @@ const analyzeSchema = {
 };
 
 export const analyzeRoutes = async (app) => {
+  const persistence = createAnalysisPersistence({ logger: app.log });
+  app.addHook('onClose', async () => persistence.close());
+
   app.post(
     '/analyze',
     {
       schema: {
         ...analyzeSchema,
         security: [{ apiKey: [] }],
+      },
+      onRequest: async (request) => {
+        request[persistenceContext] = {
+          requestId: request.id,
+          receivedAt: new Date(),
+          request: { productType: '', specialObservations: '', images: [] },
+        };
+      },
+      onSend: async (request, reply, payload) => {
+        request[persistenceContext].payload = payload;
+        return payload;
+      },
+      onResponse: async (request, reply) => {
+        persistence.enqueue({
+          ...request[persistenceContext],
+          statusCode: reply.statusCode,
+          completedAt: new Date(),
+        });
       },
       preHandler: validateApiKey,
     },
@@ -384,7 +456,9 @@ export const analyzeRoutes = async (app) => {
           ? await analyzeCropImages(images, expectedProductType, specialObservations, {
             logger: request.log,
           })
-          : await analyzeStoreImages(images, expectedProductType, specialObservations);
+          : await analyzeStoreImages(images, expectedProductType, specialObservations, {
+            logger: request.log,
+          });
 
         return reply.code(200).send({
           status: true,
@@ -399,6 +473,7 @@ export const analyzeRoutes = async (app) => {
           return reply.code(err.statusCode).send({
             status: false,
             message: err.message,
+            ...(err.errorName ? { error: err.errorName } : {}),
           });
         }
 

@@ -1,5 +1,6 @@
 import { config } from '../config.js';
 import { getOpenAIClient } from './openaiClient.js';
+import { analyzeStoreImagesV2 } from './traditionalAnalysisV2.js';
 
 /**
  * Rol del agente: experto en comercios y microemprendimientos.
@@ -241,7 +242,7 @@ const applyInventoryConsumptionScenarios = (modelDetails) => {
  * @throws {Error} con `statusCode` 422 cuando las imágenes no tienen relación
  *   con el tipo de producto indicado.
  */
-export const analyzeStoreImages = async (images, expectedProductType, specialObservations = '') => {
+const analyzeStoreImagesV1 = async (images, expectedProductType, specialObservations = '') => {
   const openai = getOpenAIClient();
 
   const imageContent = images.map((image) => ({
@@ -293,3 +294,18 @@ export const analyzeStoreImages = async (images, expectedProductType, specialObs
 
   return details;
 };
+
+/**
+ * Analiza un establecimiento. Con `TRADITIONAL_ANALYSIS_ENGINE=v2` usa los agentes
+ * separados y el motor determinista; v1 (prompt único) se conserva como rollback.
+ *
+ * @param {Array<{ buffer: Buffer, mimetype: string }>} images
+ * @param {string} expectedProductType tipo de producto esperado para las imágenes
+ * @param {string} [specialObservations] contexto adicional sobre el terreno o la ubicación
+ * @param {{ engine?: 'v1' | 'v2', logger?: object }} [options]
+ * @returns {Promise<object>} details del flujo traditional
+ */
+export const analyzeStoreImages = (images, expectedProductType, specialObservations = '', options = {}) =>
+  (options.engine ?? config.traditional.engine) === 'v2'
+    ? analyzeStoreImagesV2(images, expectedProductType, specialObservations, options)
+    : analyzeStoreImagesV1(images, expectedProductType, specialObservations);

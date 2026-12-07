@@ -9,6 +9,19 @@ export const config = {
   port: Number(process.env.PORT) || 3000,
   host: process.env.HOST || '0.0.0.0',
   apiKey: process.env.API_KEY,
+  persistence: {
+    mongoUri: process.env.MONGODB_URI || '',
+    database: process.env.MONGODB_DATABASE?.trim() || 'metaGQA',
+    collection: 'genesis_estimator',
+    maxPending: numberFromEnv('PERSISTENCE_MAX_PENDING', 20),
+    timeoutMs: numberFromEnv('PERSISTENCE_TIMEOUT_MS', 5000),
+    s3: {
+      region: process.env.AWS_REGION || '',
+      bucket: process.env.S3_BUCKET || '',
+      accessKeyId: process.env.AWS_ACCESS_KEY_ID || '',
+      secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || '',
+    },
+  },
   // Límites para la subida de imágenes
   upload: {
     maxFileSizeBytes: Number(process.env.MAX_FILE_SIZE) || 10 * 1024 * 1024, // 10 MB por imagen
@@ -33,6 +46,25 @@ export const config = {
       spreadReview: numberFromEnv('CROP_SPREAD_REVIEW', 2),
       spreadAnomalous: numberFromEnv('CROP_SPREAD_ANOMALOUS', 3),
       cycleDifferenceReviewPercent: numberFromEnv('CROP_CYCLE_DIFFERENCE_REVIEW_PERCENT', 30),
+    },
+  },
+  // Motor del flujo tradicional: "v1" (prompt único, predeterminado) o "v2" (agentes separados).
+  traditional: {
+    engine: process.env.TRADITIONAL_ANALYSIS_ENGINE === 'v2' ? 'v2' : 'v1',
+    projectionMode: process.env.TRADITIONAL_PROJECTION_MODE === 'single_stock'
+      ? 'single_stock'
+      : 'visible_mix_restock',
+    // La especificación permite como máximo una revisión comercial por solicitud.
+    maxRevisions: process.env.TRADITIONAL_MAX_REVISIONS === '0' ? 0 : 1,
+    visualModel: process.env.OPENAI_TRADITIONAL_VISUAL_MODEL || undefined,
+    textModel: process.env.OPENAI_TRADITIONAL_TEXT_MODEL || undefined,
+    agentTimeoutMs: numberFromEnv('TRADITIONAL_AGENT_TIMEOUT_MS', 60_000),
+    // Disparadores de revisión configurables; no son estadísticas de mercado.
+    alerts: {
+      priceSpreadRatio: numberFromEnv('TRADITIONAL_PRICE_SPREAD_REVIEW_RATIO', 2),
+      turnoverSpreadRatio: numberFromEnv('TRADITIONAL_TURNOVER_SPREAD_REVIEW_RATIO', 3),
+      demandDeviationRatio: numberFromEnv('TRADITIONAL_DEMAND_DEVIATION_REVIEW_RATIO', 1.5),
+      variableExpenseRate: numberFromEnv('TRADITIONAL_VARIABLE_EXPENSE_REVIEW_RATE', 0.3),
     },
   },
 };

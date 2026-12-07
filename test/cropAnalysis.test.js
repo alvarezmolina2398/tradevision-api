@@ -48,6 +48,8 @@ const multipartBody = (observations, imageCount = 1) => Buffer.from([
 
 test('crop response contract and HTTP serialization', async (t) => {
   const previousApiKey = config.apiKey;
+  const previousMongoUri = config.persistence.mongoUri;
+  config.persistence.mongoUri = '';
   const previousOpenAIKey = config.openai.apiKey;
   const previousEngine = config.crop.engine;
   config.apiKey = 'crop-test-key';
@@ -56,6 +58,7 @@ test('crop response contract and HTTP serialization', async (t) => {
   config.crop.engine = 'v2';
   t.after(() => {
     config.apiKey = previousApiKey;
+    config.persistence.mongoUri = previousMongoUri;
     config.openai.apiKey = previousOpenAIKey;
     config.crop.engine = previousEngine;
   });

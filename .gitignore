@@ -2,5 +2,6 @@ node_modules/
 .DS_Store
 .env
 *.log
+/docs/
 src/data/preciosmaga.json
 src/data/generated/

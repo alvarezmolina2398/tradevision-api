@@ -382,11 +382,14 @@ test('v2 engine flag routes to the legacy single prompt', async (t) => {
 test('v3 details serialize additive fields through HTTP', async (t) => {
   setupAgents(t);
   const previousApiKey = config.apiKey;
+  const previousMongoUri = config.persistence.mongoUri;
+  config.persistence.mongoUri = '';
   const previousEngine = config.crop.engine;
   config.apiKey = 'crop-v3-http-key';
   config.crop.engine = 'v3';
   t.after(() => {
     config.apiKey = previousApiKey;
+    config.persistence.mongoUri = previousMongoUri;
     config.crop.engine = previousEngine;
   });
 
